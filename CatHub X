@@ -1,0 +1,1551 @@
+--[[
+    ╔══════════════════════════════════════════════════╗
+    ║            CatHub X  —  v3.0.0                   ║
+    ║  66+ Features | Key System | Joystick Fly        ║
+    ║  Delta ✔  Arceus X ✔  Fluxus ✔  Hydrogen ✔      ║
+    ║  Codex ✔  Solara ✔  Synapse X ✔  KRNL ✔         ║
+    ╚══════════════════════════════════════════════════╝
+    Key  : CATHUB-M839HJ
+    Get  : https://link-hub.net/4822001/mDkfTOUYvtnj
+    NOTE : Key requires Premium subscription on site.
+]]
+
+-- ═══════════════════════════════════════
+--  SERVICES  (all pcall-wrapped for Delta)
+-- ═══════════════════════════════════════
+local function Svc(n) local ok,s=pcall(game.GetService,game,n); return ok and s or nil end
+
+local Players          = Svc("Players")
+local RunService       = Svc("RunService")
+local UIS              = Svc("UserInputService")
+local TweenService     = Svc("TweenService")
+local Workspace        = Svc("Workspace") or workspace
+local Lighting         = Svc("Lighting")
+local StarterGui       = Svc("StarterGui")
+local Debris           = Svc("Debris")
+local TeleportService  = Svc("TeleportService")
+
+local LP     = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+local Mouse  = LP:GetMouse()
+
+-- ═══════════════════════════════════════
+--  SAFE GUI PARENT  (Delta = gethui)
+-- ═══════════════════════════════════════
+local function SafeParent()
+    if gethui then return gethui() end
+    local ok,cg = pcall(function() return game:GetService("CoreGui") end)
+    if ok and cg then
+        local t = pcall(function() local f=Instance.new("Frame");f.Parent=cg;f:Destroy() end)
+        if t then return cg end
+    end
+    return LP:WaitForChild("PlayerGui")
+end
+local GUI_ROOT = SafeParent()
+
+-- ═══════════════════════════════════════
+--  HELPERS
+-- ═══════════════════════════════════════
+local function Char() return LP.Character end
+local function HRP()  local c=Char(); return c and c:FindFirstChild("HumanoidRootPart") end
+local function Hum()  local c=Char(); return c and c:FindFirstChildOfClass("Humanoid") end
+
+local function Notify(t,m,d)
+    pcall(function()
+        StarterGui:SetCore("SendNotification",{Title="🐱 "..t,Text=m,Duration=d or 3})
+    end)
+end
+
+local function TW(o,ti,p)
+    pcall(function() TweenService:Create(o,ti,p):Play() end)
+end
+local function TInfo(t,s,d)
+    return TweenInfo.new(t or .2, s or Enum.EasingStyle.Quad, d or Enum.EasingDirection.Out)
+end
+
+-- ═══════════════════════════════════════
+--  PURGE OLD GUIS
+-- ═══════════════════════════════════════
+for _,n in pairs({"CatHubX","CatHubX_ESP","CatHubX_Key"}) do
+    pcall(function()
+        for _,v in pairs(GUI_ROOT:GetChildren()) do
+            if v.Name==n then v:Destroy() end
+        end
+    end)
+    pcall(function()
+        local pg=LP:FindFirstChild("PlayerGui")
+        if pg then local v=pg:FindFirstChild(n); if v then v:Destroy() end end
+    end)
+end
+
+-- ═══════════════════════════════════════
+--  STATE
+-- ═══════════════════════════════════════
+local S = {
+    -- movement
+    Speed_Hack=false, SpeedMult=3,
+    Fly=false,        FlySpeed=60,
+    NoClip=false,
+    Inf_Jump=false,
+    Super_Jump=false, JumpHeight=80,
+    Low_Gravity=false,
+    Auto_Sprint=false,
+    Freeze_Self=false,
+    -- character
+    God_Mode=false,
+    Anti_Ragdoll=false,
+    Rainbow_Body=false, RainbowHue=0,
+    Spin_Player=false,  SpinSpeed=5,
+    Force_Field=false,
+    No_Anims=false,
+    Invisible=false,
+    -- tp
+    Anti_Void=false,
+    Click_TP=false,
+    -- combat
+    Silent_Aim=false,
+    Hitbox_Exp=false, HitboxSize=10,
+    Reach_Hack=false,
+    Loop_Kill=false,
+    Anti_Push=false,
+    Grab_All=false,
+    Loop_TP=false,
+    -- esp
+    ESP_On=false,
+    -- world
+    Full_Bright=false,
+    No_Fog=false,
+    Time_Loop=false, TimeVal=12,
+    Plat_Del=false,
+    -- misc
+    Anti_AFK=false,
+    Auto_Farm=false,
+    Auto_Collect=false,
+    Chat_Spam=false,  SpamMsg="CatHub X 🐱",
+    Fake_Walk=false,
+}
+
+-- ═══════════════════════════════════════
+--  KEY SYSTEM
+-- ═══════════════════════════════════════
+local VALID_KEY = "CATHUB-M839HJ"
+local KEY_URL   = "https://link-hub.net/4822001/mDkfTOUYvtnj"
+
+-- Persistent key cache (if executor supports writefile)
+local function SaveKey(k)
+    pcall(function() writefile("cathubx_key.txt", k) end)
+end
+local function LoadKey()
+    local ok,k = pcall(function() return readfile("cathubx_key.txt") end)
+    return ok and k or ""
+end
+
+local KeyGui = Instance.new("ScreenGui")
+KeyGui.Name           = "CatHubX_Key"
+KeyGui.DisplayOrder   = 1000
+KeyGui.ResetOnSpawn   = false
+KeyGui.IgnoreGuiInset = true
+KeyGui.Parent         = GUI_ROOT
+
+-- dim overlay
+local Overlay = Instance.new("Frame")
+Overlay.Size             = UDim2.new(1,0,1,0)
+Overlay.BackgroundColor3 = Color3.fromRGB(0,0,0)
+Overlay.BackgroundTransparency = 0.45
+Overlay.BorderSizePixel  = 0
+Overlay.Parent           = KeyGui
+
+-- key box
+local KBox = Instance.new("Frame")
+KBox.Size             = UDim2.new(0,380,0,260)
+KBox.Position         = UDim2.new(0.5,-190,0.5,-130)
+KBox.BackgroundColor3 = Color3.fromRGB(13,13,20)
+KBox.BorderSizePixel  = 0
+KBox.Parent           = KeyGui
+Instance.new("UICorner",KBox).CornerRadius = UDim.new(0,14)
+
+-- accent line
+local KAccent = Instance.new("Frame")
+KAccent.Size             = UDim2.new(1,0,0,3)
+KAccent.BackgroundColor3 = Color3.fromRGB(255,90,160)
+KAccent.BorderSizePixel  = 0
+KAccent.Parent           = KBox
+do
+    local g=Instance.new("UIGradient"); g.Color=ColorSequence.new{
+        ColorSequenceKeypoint.new(0,Color3.fromRGB(255,60,130)),
+        ColorSequenceKeypoint.new(0.5,Color3.fromRGB(180,80,255)),
+        ColorSequenceKeypoint.new(1,Color3.fromRGB(60,180,255)),
+    }; g.Parent=KAccent
+end
+
+local KTitle = Instance.new("TextLabel")
+KTitle.Size=UDim2.new(1,0,0,40); KTitle.Position=UDim2.new(0,0,0,10)
+KTitle.BackgroundTransparency=1; KTitle.Text="🐱  CatHub X"
+KTitle.TextColor3=Color3.fromRGB(255,110,180); KTitle.Font=Enum.Font.GothamBold
+KTitle.TextSize=22; KTitle.Parent=KBox
+
+local KSub = Instance.new("TextLabel")
+KSub.Size=UDim2.new(1,0,0,20); KSub.Position=UDim2.new(0,0,0,50)
+KSub.BackgroundTransparency=1; KSub.Text="Enter your key to continue"
+KSub.TextColor3=Color3.fromRGB(130,130,170); KSub.Font=Enum.Font.Gotham
+KSub.TextSize=12; KSub.Parent=KBox
+
+-- input box
+local KInput = Instance.new("TextBox")
+KInput.Size=UDim2.new(1,-40,0,38); KInput.Position=UDim2.new(0,20,0,84)
+KInput.BackgroundColor3=Color3.fromRGB(22,22,35); KInput.BorderSizePixel=0
+KInput.Text=""; KInput.PlaceholderText="Paste key here…"
+KInput.TextColor3=Color3.fromRGB(230,230,255); KInput.PlaceholderColor3=Color3.fromRGB(80,80,110)
+KInput.Font=Enum.Font.GothamSemibold; KInput.TextSize=13; KInput.ClearTextOnFocus=false
+KInput.Parent=KBox
+Instance.new("UICorner",KInput).CornerRadius=UDim.new(0,8)
+
+-- paste saved key
+local saved = LoadKey()
+if saved ~= "" then KInput.Text = saved end
+
+-- status
+local KStatus = Instance.new("TextLabel")
+KStatus.Size=UDim2.new(1,-40,0,20); KStatus.Position=UDim2.new(0,20,0,128)
+KStatus.BackgroundTransparency=1; KStatus.Text=""
+KStatus.TextColor3=Color3.fromRGB(255,80,80); KStatus.Font=Enum.Font.Gotham
+KStatus.TextSize=11; KStatus.TextXAlignment=Enum.TextXAlignment.Left
+KStatus.Parent=KBox
+
+-- submit btn
+local KSubmit = Instance.new("TextButton")
+KSubmit.Size=UDim2.new(1,-40,0,38); KSubmit.Position=UDim2.new(0,20,0,156)
+KSubmit.BackgroundColor3=Color3.fromRGB(255,85,155); KSubmit.BorderSizePixel=0
+KSubmit.Text="✔  Submit Key"; KSubmit.TextColor3=Color3.new(1,1,1)
+KSubmit.Font=Enum.Font.GothamBold; KSubmit.TextSize=14
+KSubmit.Parent=KBox
+Instance.new("UICorner",KSubmit).CornerRadius=UDim.new(0,8)
+
+-- get key btn
+local KGetKey = Instance.new("TextButton")
+KGetKey.Size=UDim2.new(1,-40,0,32); KGetKey.Position=UDim2.new(0,20,0,202)
+KGetKey.BackgroundColor3=Color3.fromRGB(30,30,48); KGetKey.BorderSizePixel=0
+KGetKey.Text="🔑  Get Key  (Premium Required)"
+KGetKey.TextColor3=Color3.fromRGB(180,180,220); KGetKey.Font=Enum.Font.Gotham
+KGetKey.TextSize=12; KGetKey.Parent=KBox
+Instance.new("UICorner",KGetKey).CornerRadius=UDim.new(0,8)
+
+KGetKey.MouseButton1Click:Connect(function()
+    if setclipboard then
+        setclipboard(KEY_URL)
+        KStatus.TextColor3 = Color3.fromRGB(100,220,150)
+        KStatus.Text = "🔗 Link copied! Open in browser → buy Premium → get key"
+    else
+        KStatus.TextColor3 = Color3.fromRGB(200,200,100)
+        KStatus.Text = "URL: "..KEY_URL
+    end
+end)
+
+-- forward-declare main GUI loader
+local LoadMainHub
+
+KSubmit.MouseButton1Click:Connect(function()
+    local entered = KInput.Text:gsub("%s","")
+    if entered == VALID_KEY then
+        SaveKey(entered)
+        KStatus.TextColor3 = Color3.fromRGB(80,255,130)
+        KStatus.Text = "✔ Key accepted!"
+        TW(KBox, TInfo(0.4,Enum.EasingStyle.Back,Enum.EasingDirection.In),
+            {Size=UDim2.new(0,0,0,0), Position=UDim2.new(0.5,0,0.5,0)})
+        task.delay(0.5, function()
+            KeyGui:Destroy()
+            LoadMainHub()
+        end)
+    else
+        KStatus.TextColor3 = Color3.fromRGB(255,80,80)
+        KStatus.Text = "✘ Invalid key. Get one at the link above."
+        TW(KBox, TInfo(0.05), {Position=UDim2.new(0.5,-195,0.5,-130)})
+        task.delay(0.05,function() TW(KBox,TInfo(0.05),{Position=UDim2.new(0.5,-185,0.5,-130)}) end)
+        task.delay(0.10,function() TW(KBox,TInfo(0.05),{Position=UDim2.new(0.5,-195,0.5,-130)}) end)
+        task.delay(0.15,function() TW(KBox,TInfo(0.05),{Position=UDim2.new(0.5,-190,0.5,-130)}) end)
+    end
+end)
+
+-- also allow Enter key to submit
+KInput.FocusLost:Connect(function(enterPressed)
+    if enterPressed then KSubmit.MouseButton1Click:Fire() end
+end)
+
+-- auto-submit if saved key is already filled
+if saved == VALID_KEY then
+    task.delay(0.3, function() KSubmit.MouseButton1Click:Fire() end)
+end
+
+-- ═══════════════════════════════════════
+--  MAIN HUB  (loaded after key accepted)
+-- ═══════════════════════════════════════
+LoadMainHub = function()
+
+-- ── SCREEN GUI ──────────────────────────────────────
+local SGui = Instance.new("ScreenGui")
+SGui.Name="CatHubX"; SGui.DisplayOrder=999
+SGui.ResetOnSpawn=false; SGui.IgnoreGuiInset=true
+SGui.Parent=GUI_ROOT
+
+-- ── ESP SCREEN (separate so Delta doesn't block) ────
+local ESGui = Instance.new("ScreenGui")
+ESGui.Name="CatHubX_ESP"; ESGui.DisplayOrder=997
+ESGui.ResetOnSpawn=false; ESGui.IgnoreGuiInset=true
+ESGui.Parent=GUI_ROOT
+
+-- ── MAIN FRAME ──────────────────────────────────────
+local W,H=490,440
+local MF=Instance.new("Frame")
+MF.Name="Main"; MF.Size=UDim2.new(0,W,0,H)
+MF.Position=UDim2.new(0.5,-W/2,0.5,-H/2)
+MF.BackgroundColor3=Color3.fromRGB(13,13,20)
+MF.BorderSizePixel=0; MF.ClipsDescendants=true; MF.Parent=SGui
+Instance.new("UICorner",MF).CornerRadius=UDim.new(0,12)
+
+-- accent
+local Acc=Instance.new("Frame")
+Acc.Size=UDim2.new(1,0,0,3); Acc.BorderSizePixel=0; Acc.Parent=MF
+do local g=Instance.new("UIGradient"); g.Color=ColorSequence.new{
+    ColorSequenceKeypoint.new(0,Color3.fromRGB(255,60,130)),
+    ColorSequenceKeypoint.new(.5,Color3.fromRGB(180,80,255)),
+    ColorSequenceKeypoint.new(1,Color3.fromRGB(60,180,255)),
+}; g.Parent=Acc end
+
+-- ── TOPBAR ──────────────────────────────────────────
+local TB=Instance.new("Frame")
+TB.Size=UDim2.new(1,0,0,46); TB.Position=UDim2.new(0,0,0,3)
+TB.BackgroundColor3=Color3.fromRGB(20,20,30); TB.BorderSizePixel=0; TB.Parent=MF
+
+local TL=Instance.new("TextLabel")
+TL.Size=UDim2.new(1,-90,1,0); TL.Position=UDim2.new(0,14,0,0)
+TL.BackgroundTransparency=1; TL.Text="🐱  CatHub X"
+TL.TextColor3=Color3.fromRGB(255,110,180); TL.Font=Enum.Font.GothamBold
+TL.TextSize=17; TL.TextXAlignment=Enum.TextXAlignment.Left; TL.Parent=TB
+
+local VL=Instance.new("TextLabel")
+VL.Size=UDim2.new(0,200,0,14); VL.Position=UDim2.new(0,14,1,-16)
+VL.BackgroundTransparency=1; VL.Text="v3.0 · 66 Features · Joystick Fly"
+VL.TextColor3=Color3.fromRGB(90,90,130); VL.Font=Enum.Font.Gotham
+VL.TextSize=10; VL.TextXAlignment=Enum.TextXAlignment.Left; VL.Parent=TB
+
+local function HBtn(ox,bg,txt)
+    local b=Instance.new("TextButton")
+    b.Size=UDim2.new(0,28,0,28); b.Position=UDim2.new(1,ox,0.5,-14)
+    b.BackgroundColor3=bg; b.Text=txt; b.TextColor3=Color3.new(1,1,1)
+    b.Font=Enum.Font.GothamBold; b.TextSize=13; b.BorderSizePixel=0; b.Parent=TB
+    Instance.new("UICorner",b).CornerRadius=UDim.new(0,6); return b
+end
+local CloseBtn = HBtn(-8,  Color3.fromRGB(220,55,75),  "✕")
+local MinBtn   = HBtn(-42, Color3.fromRGB(220,170,30), "–")
+
+-- ── SIDEBAR ──────────────────────────────────────────
+local SB=Instance.new("Frame")
+SB.Name="SideBar"; SB.Size=UDim2.new(0,110,1,-49)
+SB.Position=UDim2.new(0,0,0,49)
+SB.BackgroundColor3=Color3.fromRGB(17,17,26); SB.BorderSizePixel=0; SB.Parent=MF
+
+local SLL=Instance.new("UIListLayout")
+SLL.SortOrder=Enum.SortOrder.LayoutOrder
+SLL.FillDirection=Enum.FillDirection.Vertical
+SLL.Padding=UDim.new(0,4); SLL.Parent=SB
+local SP2=Instance.new("UIPadding")
+SP2.PaddingTop=UDim.new(0,8); SP2.PaddingLeft=UDim.new(0,6)
+SP2.PaddingRight=UDim.new(0,6); SP2.Parent=SB
+
+local Div=Instance.new("Frame")
+Div.Size=UDim2.new(0,1,1,-49); Div.Position=UDim2.new(0,110,0,49)
+Div.BackgroundColor3=Color3.fromRGB(35,35,55); Div.BorderSizePixel=0; Div.Parent=MF
+
+-- ── CONTENT ──────────────────────────────────────────
+local CB=Instance.new("Frame")
+CB.Name="Content"; CB.Size=UDim2.new(1,-114,1,-49)
+CB.Position=UDim2.new(0,114,0,49)
+CB.BackgroundColor3=Color3.fromRGB(11,11,17)
+CB.BorderSizePixel=0; CB.ClipsDescendants=true; CB.Parent=MF
+
+-- ── TABS ────────────────────────────────────────────
+local Pages, TabBtns = {}, {}
+local TABS={
+    {n="Player",i="👤"},{n="Combat",i="⚔️"},
+    {n="ESP",i="👁️"},{n="World",i="🌍"},
+    {n="Misc",i="🎲"},{n="Info",i="ℹ️"},
+}
+
+local function MakePage(name)
+    local sf=Instance.new("ScrollingFrame")
+    sf.Name=name; sf.Size=UDim2.new(1,0,1,0)
+    sf.BackgroundTransparency=1; sf.BorderSizePixel=0
+    sf.ScrollBarThickness=3; sf.ScrollBarImageColor3=Color3.fromRGB(255,90,160)
+    sf.CanvasSize=UDim2.new(0,0,0,0); sf.AutomaticCanvasSize=Enum.AutomaticSize.Y
+    sf.Visible=false; sf.Parent=CB
+    local ll=Instance.new("UIListLayout")
+    ll.SortOrder=Enum.SortOrder.LayoutOrder
+    ll.Padding=UDim.new(0,5); ll.Parent=sf
+    local pad=Instance.new("UIPadding")
+    pad.PaddingTop=UDim.new(0,10); pad.PaddingLeft=UDim.new(0,10)
+    pad.PaddingRight=UDim.new(0,12); pad.PaddingBottom=UDim.new(0,10); pad.Parent=sf
+    Pages[name]=sf; return sf
+end
+
+local function SwitchTab(name)
+    for n,p in pairs(Pages) do p.Visible=(n==name) end
+    for n,b in pairs(TabBtns) do
+        if n==name then b.BackgroundColor3=Color3.fromRGB(255,85,155); b.TextColor3=Color3.fromRGB(255,255,255)
+        else b.BackgroundColor3=Color3.fromRGB(26,26,38); b.TextColor3=Color3.fromRGB(140,140,180) end
+    end
+end
+
+for i,t in ipairs(TABS) do
+    MakePage(t.n)
+    local b=Instance.new("TextButton")
+    b.Size=UDim2.new(1,0,0,36); b.BackgroundColor3=Color3.fromRGB(26,26,38)
+    b.Text=t.i.." "..t.n; b.TextColor3=Color3.fromRGB(140,140,180)
+    b.Font=Enum.Font.GothamSemibold; b.TextSize=12
+    b.BorderSizePixel=0; b.LayoutOrder=i; b.Parent=SB
+    Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+    TabBtns[t.n]=b
+    b.MouseButton1Click:Connect(function() SwitchTab(t.n) end)
+end
+SwitchTab("Player")
+
+-- ════════════════════════
+--  COMPONENT BUILDERS
+-- ════════════════════════
+local function Sec(p,t)
+    local f=Instance.new("Frame"); f.Size=UDim2.new(1,0,0,22)
+    f.BackgroundTransparency=1; f.Parent=p
+    local l=Instance.new("TextLabel"); l.Size=UDim2.new(1,0,1,0)
+    l.BackgroundTransparency=1; l.Text="  "..t
+    l.TextColor3=Color3.fromRGB(255,100,170); l.Font=Enum.Font.GothamBold
+    l.TextSize=11; l.TextXAlignment=Enum.TextXAlignment.Left; l.Parent=f
+    local ln=Instance.new("Frame"); ln.Size=UDim2.new(1,0,0,1)
+    ln.Position=UDim2.new(0,0,1,-1); ln.BackgroundColor3=Color3.fromRGB(50,50,80)
+    ln.BorderSizePixel=0; ln.Parent=f; return f
+end
+
+local function Tog(p,label,key,cb)
+    local row=Instance.new("Frame"); row.Size=UDim2.new(1,0,0,36)
+    row.BackgroundColor3=Color3.fromRGB(20,20,32); row.BorderSizePixel=0; row.Parent=p
+    Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
+    local lbl=Instance.new("TextLabel"); lbl.Size=UDim2.new(1,-58,1,0)
+    lbl.Position=UDim2.new(0,10,0,0); lbl.BackgroundTransparency=1
+    lbl.Text=label; lbl.TextColor3=Color3.fromRGB(200,200,230)
+    lbl.Font=Enum.Font.Gotham; lbl.TextSize=12
+    lbl.TextXAlignment=Enum.TextXAlignment.Left; lbl.Parent=row
+    local tr=Instance.new("Frame"); tr.Size=UDim2.new(0,40,0,22)
+    tr.Position=UDim2.new(1,-50,0.5,-11)
+    tr.BackgroundColor3=Color3.fromRGB(45,45,65); tr.BorderSizePixel=0; tr.Parent=row
+    Instance.new("UICorner",tr).CornerRadius=UDim.new(1,0)
+    local kn=Instance.new("Frame"); kn.Size=UDim2.new(0,16,0,16)
+    kn.Position=UDim2.new(0,3,0.5,-8)
+    kn.BackgroundColor3=Color3.fromRGB(140,140,170); kn.BorderSizePixel=0; kn.Parent=tr
+    Instance.new("UICorner",kn).CornerRadius=UDim.new(1,0)
+    local function Ref(on)
+        TW(kn,TInfo(.18),{Position=on and UDim2.new(0,21,0.5,-8) or UDim2.new(0,3,0.5,-8),
+            BackgroundColor3=on and Color3.new(1,1,1) or Color3.fromRGB(140,140,170)})
+        TW(tr,TInfo(.18),{BackgroundColor3=on and Color3.fromRGB(255,85,155) or Color3.fromRGB(45,45,65)})
+    end
+    Ref(S[key] or false)
+    local btn=Instance.new("TextButton"); btn.Size=UDim2.new(1,0,1,0)
+    btn.BackgroundTransparency=1; btn.Text=""; btn.Parent=row
+    btn.MouseButton1Click:Connect(function()
+        S[key]=not S[key]; Ref(S[key]); pcall(cb,S[key])
+    end)
+    return row
+end
+
+local function Sli(p,label,key,mn,mx,cb)
+    local row=Instance.new("Frame"); row.Size=UDim2.new(1,0,0,52)
+    row.BackgroundColor3=Color3.fromRGB(20,20,32); row.BorderSizePixel=0; row.Parent=p
+    Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
+    local lbl=Instance.new("TextLabel"); lbl.Size=UDim2.new(1,-60,0,24)
+    lbl.Position=UDim2.new(0,10,0,4); lbl.BackgroundTransparency=1; lbl.Text=label
+    lbl.TextColor3=Color3.fromRGB(200,200,230); lbl.Font=Enum.Font.Gotham
+    lbl.TextSize=12; lbl.TextXAlignment=Enum.TextXAlignment.Left; lbl.Parent=row
+    local vl=Instance.new("TextLabel"); vl.Size=UDim2.new(0,50,0,24)
+    vl.Position=UDim2.new(1,-58,0,4); vl.BackgroundTransparency=1
+    vl.Text=tostring(S[key] or mn); vl.TextColor3=Color3.fromRGB(255,100,170)
+    vl.Font=Enum.Font.GothamBold; vl.TextSize=12
+    vl.TextXAlignment=Enum.TextXAlignment.Right; vl.Parent=row
+    local tr=Instance.new("Frame"); tr.Size=UDim2.new(1,-20,0,6)
+    tr.Position=UDim2.new(0,10,0,36)
+    tr.BackgroundColor3=Color3.fromRGB(35,35,55); tr.BorderSizePixel=0; tr.Parent=row
+    Instance.new("UICorner",tr).CornerRadius=UDim.new(1,0)
+    local fl=Instance.new("Frame"); fl.Size=UDim2.new(0,0,1,0)
+    fl.BackgroundColor3=Color3.fromRGB(255,85,155); fl.BorderSizePixel=0; fl.Parent=tr
+    Instance.new("UICorner",fl).CornerRadius=UDim.new(1,0)
+    local function SetV(v)
+        v=math.clamp(math.floor(v),mn,mx); S[key]=v; vl.Text=tostring(v)
+        fl.Size=UDim2.new((v-mn)/(mx-mn),0,1,0); pcall(cb,v)
+    end
+    SetV(S[key] or mn)
+    local hb=Instance.new("TextButton"); hb.Size=UDim2.new(1,0,0,30)
+    hb.Position=UDim2.new(0,0,0,-12); hb.BackgroundTransparency=1
+    hb.Text=""; hb.Parent=tr
+    local drag=false
+    local function Drg(i)
+        local pct=math.clamp((i.Position.X-tr.AbsolutePosition.X)/tr.AbsoluteSize.X,0,1)
+        SetV(mn+(mx-mn)*pct)
+    end
+    hb.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1
+        or i.UserInputType==Enum.UserInputType.Touch then drag=true;Drg(i) end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if drag and (i.UserInputType==Enum.UserInputType.MouseMovement
+        or i.UserInputType==Enum.UserInputType.Touch) then Drg(i) end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1
+        or i.UserInputType==Enum.UserInputType.Touch then drag=false end
+    end)
+    return row
+end
+
+local function Btn(p,label,cb)
+    local b=Instance.new("TextButton"); b.Size=UDim2.new(1,0,0,34)
+    b.BackgroundColor3=Color3.fromRGB(235,75,145); b.Text=label
+    b.TextColor3=Color3.new(1,1,1); b.Font=Enum.Font.GothamSemibold
+    b.TextSize=12; b.BorderSizePixel=0; b.Parent=p
+    Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+    b.MouseButton1Click:Connect(function()
+        TW(b,TInfo(.08,nil,Enum.EasingDirection.In),{BackgroundColor3=Color3.fromRGB(180,45,100)})
+        task.delay(.1,function() TW(b,TInfo(.1),{BackgroundColor3=Color3.fromRGB(235,75,145)}) end)
+        pcall(cb)
+    end); return b
+end
+
+local function Lbl(p,t,col)
+    local l=Instance.new("TextLabel"); l.Size=UDim2.new(1,0,0,18)
+    l.BackgroundTransparency=1; l.Text=t
+    l.TextColor3=col or Color3.fromRGB(110,110,150)
+    l.Font=Enum.Font.Gotham; l.TextSize=11
+    l.TextXAlignment=Enum.TextXAlignment.Left; l.Parent=p; return l
+end
+
+-- nearest player util
+local function Nearest()
+    local me=HRP(); if not me then return end
+    local near,dist=nil,math.huge
+    for _,p in pairs(Players:GetPlayers()) do
+        if p~=LP and p.Character then
+            local h=p.Character:FindFirstChild("HumanoidRootPart")
+            if h then local d=(h.Position-me.Position).Magnitude; if d<dist then dist=d;near=p end end
+        end
+    end
+    return near
+end
+
+-- ════════════════════════════════════════
+--  ██ PLAYER TAB  (22 features)
+-- ════════════════════════════════════════
+local PP=Pages["Player"]
+
+Sec(PP,"Movement")
+
+-- 1 Speed Hack
+Tog(PP,"Speed Hack","Speed_Hack",function(on)
+    local h=Hum(); if h then h.WalkSpeed=on and 16*S.SpeedMult or 16 end
+    Notify("Speed Hack",on and "ON" or "OFF")
+end)
+
+-- 2 Speed Multiplier
+Sli(PP,"Speed Multiplier","SpeedMult",1,30,function(v)
+    if S.Speed_Hack then local h=Hum(); if h then h.WalkSpeed=16*v end end
+end)
+
+-- 3 Fly
+Tog(PP,"Fly  [WASD + Space/Shift + Joystick]","Fly",function(on)
+    Notify("Fly",on and "ON — joystick/WASD to move, Space=up" or "OFF")
+end)
+
+-- 4 Fly Speed
+Sli(PP,"Fly Speed","FlySpeed",10,400,function() end)
+
+-- 5 NoClip
+Tog(PP,"NoClip","NoClip",function(on)
+    Notify("NoClip",on and "ON" or "OFF")
+end)
+
+-- 6 Infinite Jump
+Tog(PP,"Infinite Jump","Inf_Jump",function(on)
+    Notify("Infinite Jump",on and "ON" or "OFF")
+end)
+
+-- 7 Super Jump
+Tog(PP,"Super Jump","Super_Jump",function(on)
+    -- Fix: set both JumpPower AND JumpHeight, and force UseJumpPower=true
+    local h=Hum()
+    if h then
+        pcall(function() h.UseJumpPower=on end)
+        h.JumpPower = on and S.JumpHeight or 50
+        pcall(function() h.JumpHeight = on and S.JumpHeight or 7.2 end)
+    end
+    Notify("Super Jump",on and "ON" or "OFF")
+end)
+
+-- 8 Jump Height
+Sli(PP,"Jump Height","JumpHeight",50,500,function(v)
+    if S.Super_Jump then
+        local h=Hum()
+        if h then
+            h.JumpPower=v
+            pcall(function() h.JumpHeight=v end)
+        end
+    end
+end)
+
+-- 9 Low Gravity
+Tog(PP,"Low Gravity","Low_Gravity",function(on)
+    Workspace.Gravity=on and 18 or 196.2
+    Notify("Low Gravity",on and "ON" or "OFF")
+end)
+
+-- 10 Auto Sprint
+Tog(PP,"Auto Sprint","Auto_Sprint",function(on)
+    Notify("Auto Sprint",on and "ON" or "OFF")
+end)
+
+-- 11 Freeze Self
+Tog(PP,"Freeze Self","Freeze_Self",function(on)
+    local h=HRP()
+    if h then
+        h.Anchored=on
+    end
+    Notify("Freeze Self",on and "ON" or "OFF")
+end)
+
+Sec(PP,"Character")
+
+-- 12 God Mode
+Tog(PP,"God Mode","God_Mode",function(on)
+    Notify("God Mode",on and "ON — health locked at max" or "OFF")
+end)
+
+-- 13 Anti Ragdoll
+Tog(PP,"Anti Ragdoll","Anti_Ragdoll",function(on)
+    local h=Hum()
+    if h then
+        h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,not on)
+        h:SetStateEnabled(Enum.HumanoidStateType.FallingDown,not on)
+    end
+    Notify("Anti Ragdoll",on and "ON" or "OFF")
+end)
+
+-- 14 Rainbow Body
+Tog(PP,"Rainbow Body","Rainbow_Body",function(on)
+    Notify("Rainbow Body",on and "ON" or "OFF")
+end)
+
+-- 15 Spin Player
+Tog(PP,"Spin Player","Spin_Player",function(on)
+    Notify("Spin",on and "ON" or "OFF")
+end)
+
+-- 16 Spin Speed
+Sli(PP,"Spin Speed","SpinSpeed",1,30,function() end)
+
+-- 17 Force Field
+Tog(PP,"Force Field","Force_Field",function(on)
+    local c=Char()
+    if c then
+        if on then Instance.new("ForceField").Parent=c
+        else local ff=c:FindFirstChildOfClass("ForceField"); if ff then ff:Destroy() end end
+    end
+    Notify("Force Field",on and "ON" or "OFF")
+end)
+
+-- 18 No Animations
+Tog(PP,"No Animations","No_Anims",function(on)
+    local c=Char()
+    if c then local a=c:FindFirstChild("Animate"); if a then a.Disabled=on end end
+    Notify("No Animations",on and "ON" or "OFF")
+end)
+
+-- 19 Invisible (attempt)
+Tog(PP,"Invisible (attempt)","Invisible",function(on)
+    local c=Char()
+    if c then
+        for _,p in pairs(c:GetDescendants()) do
+            if p:IsA("BasePart") then
+                pcall(function() p.LocalTransparencyModifier=on and 1 or 0 end)
+            end
+        end
+    end
+    Notify("Invisible",on and "ON (local)" or "OFF")
+end)
+
+Sec(PP,"Teleport")
+
+-- 20 Anti Void
+Tog(PP,"Anti Void","Anti_Void",function(on)
+    Notify("Anti Void",on and "ON" or "OFF")
+end)
+
+-- 21 Click Teleport
+Tog(PP,"Click Teleport","Click_TP",function(on)
+    Notify("Click TP",on and "ON — tap/click to teleport" or "OFF")
+end)
+
+-- 22 TP Spawn
+Btn(PP,"⟳  Teleport to Spawn",function()
+    local h=HRP(); if not h then return end
+    local sp=Workspace:FindFirstChildOfClass("SpawnLocation")
+    h.CFrame=sp and sp.CFrame+Vector3.new(0,5,0) or CFrame.new(0,10,0)
+    Notify("TP","Teleported to spawn!")
+end)
+
+-- ════════════════════════════════════════
+--  ██ COMBAT TAB  (17 features)
+-- ════════════════════════════════════════
+local CP=Pages["Combat"]
+
+Sec(CP,"Aim")
+
+-- 23 Silent Aim
+Tog(CP,"Silent Aim","Silent_Aim",function(on)
+    Notify("Silent Aim",on and "ON" or "OFF")
+end)
+
+-- 24 Hitbox Expander
+Tog(CP,"Hitbox Expander","Hitbox_Exp",function(on)
+    if not on then
+        for _,p in pairs(Players:GetPlayers()) do
+            if p~=LP and p.Character then
+                local h=p.Character:FindFirstChild("HumanoidRootPart")
+                if h then pcall(function() h.Size=Vector3.new(2,2,1) end) end
+            end
+        end
+    end
+    Notify("Hitbox Expander",on and "ON" or "OFF")
+end)
+
+-- 25 Hitbox Size
+Sli(CP,"Hitbox Size","HitboxSize",1,50,function() end)
+
+-- 26 Reach Hack
+Tog(CP,"Reach Hack","Reach_Hack",function(on)
+    Notify("Reach Hack",on and "ON" or "OFF")
+end)
+
+Sec(CP,"Kill / Grab")
+
+-- 27 Loop Kill Nearest
+Tog(CP,"Loop Kill Nearest","Loop_Kill",function(on)
+    Notify("Loop Kill",on and "ON" or "OFF")
+end)
+
+-- 28 Anti Push
+Tog(CP,"Anti Push","Anti_Push",function(on)
+    Notify("Anti Push",on and "ON" or "OFF")
+end)
+
+-- 29 Grab All
+Tog(CP,"Grab All Players","Grab_All",function(on)
+    Notify("Grab All",on and "ON" or "OFF")
+end)
+
+-- 30 Loop TP
+Tog(CP,"Loop TP To Nearest","Loop_TP",function(on)
+    Notify("Loop TP",on and "ON" or "OFF")
+end)
+
+Sec(CP,"Instant Actions")
+
+-- 31 Fling
+Btn(CP,"💨  Fling Nearest Player",function()
+    local n=Nearest(); if not n or not n.Character then Notify("Fling","No target"); return end
+    local h=n.Character:FindFirstChild("HumanoidRootPart"); if not h then return end
+    local bv=Instance.new("BodyVelocity")
+    bv.Velocity=Vector3.new(math.random(-400,400),1000,math.random(-400,400))
+    bv.MaxForce=Vector3.new(math.huge,math.huge,math.huge); bv.Parent=h
+    Debris:AddItem(bv,.15); Notify("Fling","Flung "..n.Name)
+end)
+
+-- 32 Kill Nearest
+Btn(CP,"💀  Kill Nearest Player",function()
+    local n=Nearest(); if not n or not n.Character then Notify("Kill","No target"); return end
+    local h=n.Character:FindFirstChildOfClass("Humanoid"); if h then h.Health=0 end
+    Notify("Kill","Killed "..n.Name)
+end)
+
+-- 33 Kill All
+Btn(CP,"☠️  Kill All Players",function()
+    for _,p in pairs(Players:GetPlayers()) do
+        if p~=LP and p.Character then
+            local h=p.Character:FindFirstChildOfClass("Humanoid"); if h then h.Health=0 end
+        end
+    end; Notify("Kill All","Done!")
+end)
+
+-- 34 TP to Nearest
+Btn(CP,"🎯  Teleport To Nearest",function()
+    local n=Nearest(); if not n or not n.Character then Notify("TP","No target"); return end
+    local me=HRP(); if not me then return end
+    local nh=n.Character:FindFirstChild("HumanoidRootPart"); if not nh then return end
+    me.CFrame=nh.CFrame+Vector3.new(0,4,0); Notify("TP","→ "..n.Name)
+end)
+
+-- 35 Explode Nearest
+Btn(CP,"💥  Explode Nearest",function()
+    local n=Nearest(); if not n or not n.Character then Notify("Explode","No target"); return end
+    local nh=n.Character:FindFirstChild("HumanoidRootPart"); if not nh then return end
+    local e=Instance.new("Explosion"); e.Position=nh.Position
+    e.BlastRadius=15; e.BlastPressure=5e5; e.Parent=Workspace
+    Notify("Explode","Exploded "..n.Name)
+end)
+
+-- 36 Freeze Nearest
+Btn(CP,"🧊  Freeze Nearest",function()
+    local n=Nearest(); if not n or not n.Character then Notify("Freeze","No target"); return end
+    for _,p in pairs(n.Character:GetDescendants()) do
+        if p:IsA("BasePart") then pcall(function() p.Anchored=true end) end
+    end; Notify("Freeze","Frozen "..n.Name)
+end)
+
+-- 37 Unfreeze All
+Btn(CP,"🔥  Unfreeze All",function()
+    for _,p in pairs(Players:GetPlayers()) do
+        if p~=LP and p.Character then
+            for _,pt in pairs(p.Character:GetDescendants()) do
+                if pt:IsA("BasePart") then pcall(function() pt.Anchored=false end) end
+            end
+        end
+    end; Notify("Unfreeze","All unfrozen!")
+end)
+
+-- 38 Rejoin
+Btn(CP,"↩️  Rejoin Server",function()
+    pcall(function() TeleportService:Teleport(game.PlaceId,LP) end)
+end)
+
+-- 39 Leave
+Btn(CP,"🚪  Leave Game",function() game:Shutdown() end)
+
+-- ════════════════════════════════════════
+--  ██ ESP TAB  (7 features)
+-- ════════════════════════════════════════
+local ESPP=Pages["ESP"]
+local ESPBBs={}
+
+local function ClearESP()
+    for _,bb in pairs(ESPBBs) do pcall(function() bb:Destroy() end) end; ESPBBs={}
+end
+
+local function MakeESP(player)
+    if not player or not player.Character then return end
+    local hrp=player.Character:FindFirstChild("HumanoidRootPart"); if not hrp then return end
+    if ESPBBs[player.Name] then pcall(function() ESPBBs[player.Name]:Destroy() end) end
+
+    local bb=Instance.new("BillboardGui")
+    bb.Adornee=hrp; bb.Size=UDim2.new(0,150,0,65)
+    bb.StudsOffset=Vector3.new(0,3.5,0); bb.AlwaysOnTop=true
+    bb.ResetOnSpawn=false; bb.Name="ESP_"..player.Name; bb.Parent=ESGui
+
+    local nl=Instance.new("TextLabel"); nl.Size=UDim2.new(1,0,0,26)
+    nl.BackgroundTransparency=1; nl.Text="🐱 "..player.Name
+    nl.TextColor3=Color3.fromRGB(255,90,160); nl.Font=Enum.Font.GothamBold
+    nl.TextSize=14; nl.TextStrokeTransparency=0; nl.TextStrokeColor3=Color3.new(0,0,0); nl.Parent=bb
+
+    local hum=player.Character:FindFirstChildOfClass("Humanoid")
+    local hl=Instance.new("TextLabel"); hl.Size=UDim2.new(1,0,0,20)
+    hl.Position=UDim2.new(0,0,0,26); hl.BackgroundTransparency=1
+    hl.Text="❤️ "..(hum and math.floor(hum.Health) or "?")
+    hl.TextColor3=Color3.fromRGB(80,255,130); hl.Font=Enum.Font.Gotham
+    hl.TextSize=12; hl.TextStrokeTransparency=0; hl.TextStrokeColor3=Color3.new(0,0,0); hl.Parent=bb
+
+    local dl=Instance.new("TextLabel"); dl.Size=UDim2.new(1,0,0,14)
+    dl.Position=UDim2.new(0,0,0,48); dl.BackgroundTransparency=1; dl.Text="📍 ?"
+    dl.TextColor3=Color3.fromRGB(200,200,100); dl.Font=Enum.Font.Gotham
+    dl.TextSize=10; dl.TextStrokeTransparency=0; dl.TextStrokeColor3=Color3.new(0,0,0)
+    dl.Name="Dist"; dl.Parent=bb
+
+    ESPBBs[player.Name]=bb
+
+    if hum then pcall(function()
+        hum.HealthChanged:Connect(function(h)
+            if hl and hl.Parent then hl.Text="❤️ "..math.floor(h) end
+        end)
+    end) end
+end
+
+local function RefESP()
+    ClearESP(); if not S.ESP_On then return end
+    for _,p in pairs(Players:GetPlayers()) do
+        if p~=LP then pcall(MakeESP,p) end
+    end
+end
+
+for _,p in pairs(Players:GetPlayers()) do
+    if p~=LP then p.CharacterAdded:Connect(function()
+        task.wait(1.5); if S.ESP_On then pcall(MakeESP,p) end
+    end) end
+end
+Players.PlayerAdded:Connect(function(p)
+    p.CharacterAdded:Connect(function()
+        task.wait(1.5); if S.ESP_On then pcall(MakeESP,p) end
+    end)
+end)
+
+local function UpdDist()
+    local me=HRP(); if not me then return end
+    for name,bb in pairs(ESPBBs) do
+        if bb and bb.Parent then
+            local p=Players:FindFirstChild(name)
+            if p and p.Character then
+                local eh=p.Character:FindFirstChild("HumanoidRootPart")
+                if eh then
+                    local d=math.floor((eh.Position-me.Position).Magnitude)
+                    local dl=bb:FindFirstChild("Dist"); if dl then dl.Text="📍 "..d.."m" end
+                end
+            else pcall(function() bb:Destroy() end); ESPBBs[name]=nil end
+        else ESPBBs[name]=nil end
+    end
+end
+
+Sec(ESPP,"Player ESP")
+
+-- 40 ESP Toggle
+Tog(ESPP,"Enable ESP (Names + HP + Dist)","ESP_On",function(on)
+    RefESP(); Notify("ESP",on and "ON" or "OFF")
+end)
+
+-- 41 Refresh ESP
+Btn(ESPP,"🔄  Refresh ESP",function()
+    RefESP(); Notify("ESP","Refreshed!")
+end)
+
+-- 42 Clear ESP
+Btn(ESPP,"✖  Clear All ESP",function()
+    ClearESP(); Notify("ESP","Cleared!")
+end)
+
+Sec(ESPP,"Highlights")
+
+-- 43 Chams
+Btn(ESPP,"🌈  Highlight All Players",function()
+    for _,p in pairs(Players:GetPlayers()) do
+        if p~=LP and p.Character then
+            for _,pt in pairs(p.Character:GetDescendants()) do
+                if pt:IsA("BasePart") then pcall(function()
+                    local sb=Instance.new("SelectionBox")
+                    sb.Adornee=pt; sb.Color3=Color3.fromRGB(255,0,80)
+                    sb.SurfaceTransparency=0.7; sb.LineThickness=0.06
+                    sb.Name="CatChams"; sb.Parent=ESGui
+                end) end
+            end
+        end
+    end; Notify("Chams","ON!")
+end)
+
+-- 44 Clear Chams
+Btn(ESPP,"✖  Clear Highlights",function()
+    for _,v in pairs(ESGui:GetDescendants()) do
+        if v:IsA("SelectionBox") and v.Name=="CatChams" then v:Destroy() end
+    end; Notify("Chams","Cleared!")
+end)
+
+Sec(ESPP,"Item ESP")
+
+-- 45 Part Highlight
+Btn(ESPP,"🔮  Highlight Collectibles",function()
+    for _,v in pairs(Workspace:GetDescendants()) do
+        if v:IsA("BasePart") then
+            local n=v.Name:lower()
+            if n:find("coin") or n:find("gem") or n:find("cash") or n:find("item") or n:find("drop") then
+                pcall(function()
+                    local sb=Instance.new("SelectionBox")
+                    sb.Adornee=v; sb.Color3=Color3.fromRGB(255,215,0)
+                    sb.SurfaceTransparency=0.6; sb.Name="CatItemESP"; sb.Parent=ESGui
+                end)
+            end
+        end
+    end; Notify("Item ESP","ON!")
+end)
+
+-- 46 Clear Item ESP
+Btn(ESPP,"✖  Clear Item ESP",function()
+    for _,v in pairs(ESGui:GetDescendants()) do
+        if v:IsA("SelectionBox") and v.Name=="CatItemESP" then v:Destroy() end
+    end; Notify("Item ESP","Cleared!")
+end)
+
+-- ════════════════════════════════════════
+--  ██ WORLD TAB  (12 features)
+-- ════════════════════════════════════════
+local WP=Pages["World"]
+
+Sec(WP,"Lighting")
+
+-- 47 Full Bright
+Tog(WP,"Full Bright","Full_Bright",function(on)
+    pcall(function()
+        Lighting.Ambient=on and Color3.new(1,1,1) or Color3.fromRGB(70,70,70)
+        Lighting.OutdoorAmbient=on and Color3.new(1,1,1) or Color3.fromRGB(140,140,140)
+        Lighting.Brightness=on and 2 or 1
+    end); Notify("Full Bright",on and "ON" or "OFF")
+end)
+
+-- 48 No Fog
+Tog(WP,"No Fog","No_Fog",function(on)
+    pcall(function()
+        Lighting.FogEnd=on and 1e9 or 100000
+        Lighting.FogStart=on and 1e9 or 0
+    end); Notify("No Fog",on and "ON" or "OFF")
+end)
+
+-- 49 Time Loop
+Tog(WP,"Time Loop","Time_Loop",function(on)
+    Notify("Time Loop",on and "ON" or "OFF")
+end)
+
+-- 50 Time Slider
+Sli(WP,"Time of Day","TimeVal",0,24,function(v)
+    pcall(function() Lighting.ClockTime=v end)
+end)
+
+Sec(WP,"Physics")
+
+-- 51-54 Gravity Buttons
+Btn(WP,"🌑  Zero Gravity",   function() Workspace.Gravity=0;     Notify("Gravity","Zero!") end)
+Btn(WP,"🌙  Moon Gravity",   function() Workspace.Gravity=32;    Notify("Gravity","Moon!") end)
+Btn(WP,"🌍  Normal Gravity", function() Workspace.Gravity=196.2; Notify("Gravity","Normal!") end)
+Btn(WP,"⚡  Hyper Gravity",  function() Workspace.Gravity=600;   Notify("Gravity","Hyper!") end)
+
+Sec(WP,"World Tools")
+
+-- 55 Platform Delete
+Tog(WP,"Platform Delete (click parts)","Plat_Del",function(on)
+    Notify("Platform Delete",on and "ON" or "OFF")
+end)
+
+-- 56 Explode All
+Btn(WP,"💥  Explode All Players",function()
+    for _,p in pairs(Players:GetPlayers()) do
+        if p~=LP and p.Character then
+            local h=p.Character:FindFirstChild("HumanoidRootPart"); if not h then continue end
+            local e=Instance.new("Explosion"); e.Position=h.Position
+            e.BlastRadius=15; e.BlastPressure=5e5; e.Parent=Workspace
+        end
+    end; Notify("Explode","Done!")
+end)
+
+-- 57 Delete Loose Parts
+Btn(WP,"🗑  Delete Loose Parts",function()
+    local c=Char()
+    for _,v in pairs(Workspace:GetChildren()) do
+        if v:IsA("BasePart") and v~=Workspace.Terrain
+        and not (c and v:IsDescendantOf(c)) then v:Destroy() end
+    end; Notify("World","Done!")
+end)
+
+-- 58 Delete Terrain
+Btn(WP,"🏔  Clear Terrain",function()
+    Workspace.Terrain:Clear(); Notify("Terrain","Cleared!")
+end)
+
+-- ════════════════════════════════════════
+--  ██ MISC TAB  (8 features)
+-- ════════════════════════════════════════
+local XP=Pages["Misc"]
+
+Sec(XP,"Automation")
+
+-- 59 Anti AFK
+Tog(XP,"Anti AFK","Anti_AFK",function(on)
+    Notify("Anti AFK",on and "ON" or "OFF")
+end)
+
+-- 60 Auto Farm
+Tog(XP,"Auto Farm (generic)","Auto_Farm",function(on)
+    Notify("Auto Farm",on and "ON" or "OFF")
+end)
+
+-- 61 Auto Collect
+Tog(XP,"Auto Collect (coins/gems)","Auto_Collect",function(on)
+    Notify("Auto Collect",on and "ON" or "OFF")
+end)
+
+-- 62 Chat Spam
+Tog(XP,"Chat Spam","Chat_Spam",function(on)
+    Notify("Chat Spam",on and "ON" or "OFF")
+end)
+
+Sec(XP,"Fun")
+
+-- 63 Spin Camera
+Btn(XP,"🌀  Spin Camera",function()
+    task.spawn(function()
+        for i=1,360,4 do
+            Camera.CFrame=Camera.CFrame*CFrame.Angles(0,math.rad(4),0); task.wait()
+        end
+    end); Notify("Camera","Spinning!")
+end)
+
+-- 64 Screen Shake
+Btn(XP,"📳  Screen Shake",function()
+    task.spawn(function()
+        for i=1,30 do
+            Camera.CFrame=Camera.CFrame*CFrame.new(math.random(-1,1),math.random(-1,1),0)
+            task.wait(0.04)
+        end
+    end)
+end)
+
+Sec(XP,"Utility")
+
+-- 65 Copy UserID
+Btn(XP,"📋  Copy User ID",function()
+    if setclipboard then setclipboard(tostring(LP.UserId)); Notify("Clipboard","Copied!")
+    else Notify("Clipboard","setclipboard not supported on this executor.") end
+end)
+
+-- 66 Print Players
+Btn(XP,"📜  Print All Players",function()
+    for _,p in pairs(Players:GetPlayers()) do
+        print("[CatHubX] "..p.Name.." | "..p.UserId)
+    end; Notify("Console","Printed!")
+end)
+
+-- ════════════════════════════════════════
+--  ██ INFO TAB
+-- ════════════════════════════════════════
+local IP=Pages["Info"]
+
+Sec(IP,"About")
+Lbl(IP,"🐱  CatHub X  v3.0 — 66+ Features",Color3.fromRGB(255,110,180))
+Lbl(IP,"Key: CATHUB-M839HJ")
+Lbl(IP,"Get key: link-hub.net (Premium required)")
+
+Sec(IP,"Executor Support")
+for _,e in pairs({"✅ Delta","✅ Arceus X","✅ Fluxus","✅ Hydrogen",
+                  "✅ Codex","✅ Solara","✅ Script-Ware","✅ Synapse X","✅ KRNL"}) do
+    Lbl(IP,e)
+end
+
+Sec(IP,"Controls")
+Lbl(IP,"Toggle GUI  : RightShift  /  🐱 button")
+Lbl(IP,"Fly PC      : WASD + Space (up) + Shift (down)")
+Lbl(IP,"Fly Mobile  : Joystick  +  ↑/↓ buttons")
+
+Sec(IP,"Fixes in v3.0")
+Lbl(IP,"• Super Jump: UseJumpPower + JumpHeight set")
+Lbl(IP,"• Fly: reads Humanoid.MoveDirection for joystick")
+Lbl(IP,"• Mobile fly Up/Down buttons added")
+Lbl(IP,"• Key system with file-cache support")
+Lbl(IP,"• All 66 features pcall-wrapped")
+
+Sec(IP,"Credits")
+Lbl(IP,"Made by CatDev ♥",Color3.fromRGB(255,110,180))
+
+-- ════════════════════════════════════════
+--  FLY MOBILE BUTTONS (Up / Down)
+-- ════════════════════════════════════════
+local FlyUp, FlyDown = false, false
+
+local function MakeFlyBtn(txt, posX, posY, onDown)
+    local b=Instance.new("TextButton")
+    b.Size=UDim2.new(0,52,0,52); b.Position=UDim2.new(posX,-26,posY,-26)
+    b.BackgroundColor3=Color3.fromRGB(235,75,145); b.BackgroundTransparency=0.3
+    b.Text=txt; b.TextSize=24; b.Font=Enum.Font.GothamBold
+    b.TextColor3=Color3.new(1,1,1); b.BorderSizePixel=0
+    b.Visible=false; b.ZIndex=15; b.Parent=SGui
+    Instance.new("UICorner",b).CornerRadius=UDim.new(1,0)
+    b.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.Touch
+        or i.UserInputType==Enum.UserInputType.MouseButton1 then onDown(true) end
+    end)
+    b.InputEnded:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.Touch
+        or i.UserInputType==Enum.UserInputType.MouseButton1 then onDown(false) end
+    end)
+    return b
+end
+
+local FlyUpBtn  = MakeFlyBtn("▲", 0.85, 0.35, function(v) FlyUp=v end)
+local FlyDnBtn  = MakeFlyBtn("▼", 0.85, 0.55, function(v) FlyDown=v end)
+
+-- Show/hide fly buttons based on toggle
+local _origFlyTog = S.Fly
+-- watch via RunService
+-- (handled below)
+
+-- ════════════════════════════════════════
+--  MOBILE TOGGLE BUTTON
+-- ════════════════════════════════════════
+local MobBtn=Instance.new("TextButton")
+MobBtn.Size=UDim2.new(0,52,0,52); MobBtn.Position=UDim2.new(0,10,0.5,-26)
+MobBtn.BackgroundColor3=Color3.fromRGB(235,75,145); MobBtn.Text="🐱"
+MobBtn.TextSize=24; MobBtn.Font=Enum.Font.GothamBold
+MobBtn.TextColor3=Color3.new(1,1,1); MobBtn.BorderSizePixel=0; MobBtn.ZIndex=10
+MobBtn.Parent=SGui
+Instance.new("UICorner",MobBtn).CornerRadius=UDim.new(1,0)
+
+local GuiOpen=true
+MobBtn.MouseButton1Click:Connect(function()
+    GuiOpen=not GuiOpen; MF.Visible=GuiOpen
+end)
+
+-- drag mobile btn
+do
+    local dg,ds,sp=false
+    MobBtn.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.Touch
+        or i.UserInputType==Enum.UserInputType.MouseButton1 then
+            dg=true;ds=i.Position;sp=MobBtn.Position end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if dg and (i.UserInputType==Enum.UserInputType.Touch
+        or i.UserInputType==Enum.UserInputType.MouseMovement) then
+            local d=i.Position-ds
+            MobBtn.Position=UDim2.new(sp.X.Scale,sp.X.Offset+d.X,sp.Y.Scale,sp.Y.Offset+d.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.Touch
+        or i.UserInputType==Enum.UserInputType.MouseButton1 then dg=false end
+    end)
+end
+
+-- drag main frame
+do
+    local dg,ds,sp=false
+    TB.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1
+        or i.UserInputType==Enum.UserInputType.Touch then
+            dg=true;ds=i.Position;sp=MF.Position end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if dg and (i.UserInputType==Enum.UserInputType.MouseMovement
+        or i.UserInputType==Enum.UserInputType.Touch) then
+            local d=i.Position-ds
+            MF.Position=UDim2.new(sp.X.Scale,sp.X.Offset+d.X,sp.Y.Scale,sp.Y.Offset+d.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1
+        or i.UserInputType==Enum.UserInputType.Touch then dg=false end
+    end)
+end
+
+-- close / minimize
+CloseBtn.MouseButton1Click:Connect(function()
+    ClearESP(); pcall(function() ESGui:Destroy() end); SGui:Destroy()
+    Notify("CatHub X","Unloaded.")
+end)
+local minimized=false
+MinBtn.MouseButton1Click:Connect(function()
+    minimized=not minimized
+    TW(MF,TInfo(.25,Enum.EasingStyle.Back),{Size=UDim2.new(0,W,0,minimized and 49 or H)})
+    task.delay(.1,function() CB.Visible=not minimized; SB.Visible=not minimized; Div.Visible=not minimized end)
+end)
+
+-- keyboard toggle
+UIS.InputBegan:Connect(function(i,gp)
+    if gp then return end
+    if i.KeyCode==Enum.KeyCode.RightShift then GuiOpen=not GuiOpen; MF.Visible=GuiOpen end
+end)
+
+-- ════════════════════════════════════════
+--  FLY ENGINE
+-- ════════════════════════════════════════
+local FlyBV, FlyBG
+
+local function SetupFly(on)
+    pcall(function() if FlyBV then FlyBV:Destroy() end end)
+    pcall(function() if FlyBG then FlyBG:Destroy() end end)
+    FlyBV=nil; FlyBG=nil
+    if not on then return end
+    local hrp=HRP(); if not hrp then return end
+    FlyBV=Instance.new("BodyVelocity")
+    FlyBV.Velocity=Vector3.zero; FlyBV.MaxForce=Vector3.new(1e9,1e9,1e9); FlyBV.Parent=hrp
+    FlyBG=Instance.new("BodyGyro")
+    FlyBG.P=1e4; FlyBG.MaxTorque=Vector3.new(1e9,1e9,1e9)
+    FlyBG.CFrame=hrp.CFrame; FlyBG.Parent=hrp
+end
+
+-- ════════════════════════════════════════
+--  INFINITE JUMP
+-- ════════════════════════════════════════
+UIS.JumpRequest:Connect(function()
+    if S.Inf_Jump then
+        local h=Hum()
+        if h then pcall(function() h:ChangeState(Enum.HumanoidStateType.Jumping) end) end
+    end
+end)
+
+-- ════════════════════════════════════════
+--  ANTI-AFK
+-- ════════════════════════════════════════
+task.spawn(function()
+    while task.wait(55) do
+        if S.Anti_AFK then
+            pcall(function() LP:Move(Vector3.new(0,0,1),true) end)
+            task.wait(.1)
+            pcall(function() LP:Move(Vector3.new(0,0,-1),true) end)
+        end
+    end
+end)
+
+-- ════════════════════════════════════════
+--  CHAT SPAM
+-- ════════════════════════════════════════
+task.spawn(function()
+    while task.wait(3) do
+        if S.Chat_Spam then
+            pcall(function()
+                game:GetService("ReplicatedStorage"):FindFirstChild("DefaultChatSystemChatEvents")
+                    :FindFirstChild("SayMessageRequest"):FireServer(S.SpamMsg,"All")
+            end)
+        end
+    end
+end)
+
+-- ════════════════════════════════════════
+--  MAIN HEARTBEAT
+-- ════════════════════════════════════════
+local ctCD=false
+
+RunService.Heartbeat:Connect(function(dt)
+    local hrp=HRP(); local hum=Hum(); local chr=Char()
+
+    -- Show/hide fly buttons
+    FlyUpBtn.Visible=S.Fly
+    FlyDnBtn.Visible=S.Fly
+
+    -- Speed
+    if S.Speed_Hack and hum then
+        pcall(function() hum.WalkSpeed=16*S.SpeedMult end)
+    end
+
+    -- God Mode
+    if S.God_Mode and hum then
+        pcall(function() if hum.Health<hum.MaxHealth then hum.Health=hum.MaxHealth end end)
+    end
+
+    -- Super Jump (keep applying each frame so games can't override)
+    if S.Super_Jump and hum then
+        pcall(function()
+            hum.UseJumpPower=true
+            hum.JumpPower=S.JumpHeight
+        end)
+    end
+
+    -- ── FLY ──────────────────────────────────────
+    if S.Fly then
+        if not FlyBV or not FlyBV.Parent then SetupFly(true) end
+        if FlyBV and FlyBG and hrp then
+            local mv=Vector3.zero
+            pcall(function()
+                local cam=Camera
+
+                -- ① Keyboard (PC)
+                if UIS:IsKeyDown(Enum.KeyCode.W) then mv=mv+cam.CFrame.LookVector end
+                if UIS:IsKeyDown(Enum.KeyCode.S) then mv=mv-cam.CFrame.LookVector end
+                if UIS:IsKeyDown(Enum.KeyCode.A) then mv=mv-cam.CFrame.RightVector end
+                if UIS:IsKeyDown(Enum.KeyCode.D) then mv=mv+cam.CFrame.RightVector end
+
+                -- ② Mobile Joystick: read Humanoid.MoveDirection (already world-space)
+                if hum then
+                    local jDir=hum.MoveDirection  -- Vector3, zero when still
+                    if jDir.Magnitude>0.05 then
+                        -- project joystick onto camera's horizontal plane
+                        local flatLook=(cam.CFrame.LookVector*Vector3.new(1,0,1)).Unit
+                        local flatRight=(cam.CFrame.RightVector*Vector3.new(1,0,1)).Unit
+                        -- jDir is already world-space from Roblox movement
+                        mv=mv+Vector3.new(jDir.X,0,jDir.Z)
+                    end
+                end
+
+                -- ③ Vertical — keyboard
+                if UIS:IsKeyDown(Enum.KeyCode.Space) then mv=mv+Vector3.new(0,1,0) end
+                if UIS:IsKeyDown(Enum.KeyCode.LeftShift) or
+                   UIS:IsKeyDown(Enum.KeyCode.ButtonL2) then mv=mv-Vector3.new(0,1,0) end
+
+                -- ④ Vertical — mobile buttons
+                if FlyUp  then mv=mv+Vector3.new(0,1,0) end
+                if FlyDown then mv=mv-Vector3.new(0,1,0) end
+
+                FlyBV.Velocity=mv.Magnitude>0.01 and mv.Unit*S.FlySpeed or Vector3.zero
+                FlyBG.CFrame=cam.CFrame
+            end)
+        end
+    elseif FlyBV then
+        SetupFly(false)
+    end
+
+    -- NoClip
+    if S.NoClip and chr then
+        for _,p in pairs(chr:GetDescendants()) do
+            if p:IsA("BasePart") then pcall(function() p.CanCollide=false end) end
+        end
+    end
+
+    -- Anti Void
+    if S.Anti_Void and hrp and hrp.Position.Y<-200 then
+        pcall(function() hrp.CFrame=CFrame.new(0,100,0) end)
+    end
+
+    -- Spin
+    if S.Spin_Player and hrp then
+        pcall(function() hrp.CFrame=hrp.CFrame*CFrame.Angles(0,math.rad(S.SpinSpeed),0) end)
+    end
+
+    -- Rainbow
+    if S.Rainbow_Body and chr then
+        S.RainbowHue=(S.RainbowHue+dt*.4)%1
+        local col=Color3.fromHSV(S.RainbowHue,1,1)
+        for _,p in pairs(chr:GetDescendants()) do
+            if p:IsA("BasePart") then pcall(function() p.Color=col end) end
+        end
+    end
+
+    -- Anti Push
+    if S.Anti_Push and hrp then
+        pcall(function()
+            local v=hrp.AssemblyLinearVelocity
+            hrp.AssemblyLinearVelocity=Vector3.new(
+                math.clamp(v.X,-60,60),v.Y,math.clamp(v.Z,-60,60))
+        end)
+    end
+
+    -- Hitbox
+    if S.Hitbox_Exp then
+        for _,p in pairs(Players:GetPlayers()) do
+            if p~=LP and p.Character then
+                local h=p.Character:FindFirstChild("HumanoidRootPart")
+                if h then pcall(function()
+                    h.Size=Vector3.new(S.HitboxSize,S.HitboxSize,S.HitboxSize)
+                end) end
+            end
+        end
+    end
+
+    -- Click TP
+    if S.Click_TP and hrp and not ctCD then
+        if UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+            ctCD=true
+            pcall(function()
+                local ray=Workspace:Raycast(Mouse.UnitRay.Origin,Mouse.UnitRay.Direction*1000)
+                if ray then hrp.CFrame=CFrame.new(ray.Position+Vector3.new(0,4,0)) end
+            end)
+            task.delay(.3,function() ctCD=false end)
+        end
+    end
+
+    -- Platform Delete
+    if S.Plat_Del and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+        pcall(function()
+            local ray=Workspace:Raycast(Mouse.UnitRay.Origin,Mouse.UnitRay.Direction*500)
+            if ray and ray.Instance then
+                local inst=ray.Instance
+                if inst~=Workspace.Terrain and not (chr and inst:IsDescendantOf(chr)) then
+                    inst:Destroy()
+                end
+            end
+        end)
+    end
+
+    -- Time
+    if S.Time_Loop then pcall(function() Lighting.ClockTime=S.TimeVal end) end
+
+    -- Auto Sprint
+    if S.Auto_Sprint and hum then
+        pcall(function() if hum.WalkSpeed<30 then hum.WalkSpeed=30 end end)
+    end
+
+    -- Loop Kill
+    if S.Loop_Kill then
+        local n=Nearest()
+        if n and n.Character then
+            local h=n.Character:FindFirstChildOfClass("Humanoid")
+            if h then pcall(function() h.Health=0 end) end
+        end
+    end
+
+    -- Loop TP
+    if S.Loop_TP and hrp then
+        local n=Nearest()
+        if n and n.Character then
+            local nh=n.Character:FindFirstChild("HumanoidRootPart")
+            if nh then pcall(function() hrp.CFrame=nh.CFrame+Vector3.new(2,0,2) end) end
+        end
+    end
+
+    -- Grab All
+    if S.Grab_All and hrp then
+        for _,p in pairs(Players:GetPlayers()) do
+            if p~=LP and p.Character then
+                local h=p.Character:FindFirstChild("HumanoidRootPart")
+                if h then pcall(function() h.CFrame=hrp.CFrame end) end
+            end
+        end
+    end
+
+    -- Auto Collect
+    if S.Auto_Collect and hrp then
+        for _,v in pairs(Workspace:GetDescendants()) do
+            if v:IsA("BasePart") then
+                local n=v.Name:lower()
+                if n:find("coin") or n:find("gem") or n:find("cash") or n:find("drop") then
+                    pcall(function() hrp.CFrame=CFrame.new(v.Position+Vector3.new(0,3,0)) end); break
+                end
+            end
+        end
+    end
+
+    -- Auto Farm
+    if S.Auto_Farm and hrp then
+        for _,v in pairs(Workspace:GetDescendants()) do
+            if v:IsA("BasePart") then
+                local n=v.Name:lower()
+                if n:find("ore") or n:find("wood") or n:find("crop") or n:find("harvest") then
+                    pcall(function() hrp.CFrame=CFrame.new(v.Position+Vector3.new(0,3,0)) end); break
+                end
+            end
+        end
+    end
+
+    -- ESP dist update
+    if S.ESP_On then UpdDist() end
+end)
+
+-- ════════════════════════════════════════
+--  CHARACTER RESPAWN
+-- ════════════════════════════════════════
+LP.CharacterAdded:Connect(function(c)
+    task.wait(1)
+    if S.Fly then SetupFly(true) end
+    local h=c:WaitForChild("Humanoid",5)
+    if h then
+        if S.Speed_Hack then h.WalkSpeed=16*S.SpeedMult end
+        if S.Super_Jump then
+            pcall(function() h.UseJumpPower=true end)
+            h.JumpPower=S.JumpHeight
+        end
+        if S.Anti_Ragdoll then
+            h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,false)
+            h:SetStateEnabled(Enum.HumanoidStateType.FallingDown,false)
+        end
+    end
+    if S.Force_Field then
+        local ff=Instance.new("ForceField"); ff.Parent=c
+    end
+    if S.ESP_On then task.wait(.5); RefESP() end
+    Notify("CatHub X","Respawned ✔ — features restored")
+end)
+
+-- ════════════════════════════════════════
+--  DONE
+-- ════════════════════════════════════════
+task.delay(.5,function()
+    Notify("CatHub X v3.0","66 features loaded! RightShift or 🐱 to toggle",5)
+    print([[
+╔══════════════════════════════════════╗
+║       CatHub X  v3.0  ✔ Loaded      ║
+║  66 Features | Joystick Fly | Key    ║
+║  Toggle: RightShift or 🐱 button    ║
+╚══════════════════════════════════════╝]])
+end)
+
+end -- LoadMainHub
